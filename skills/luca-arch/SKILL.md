@@ -228,9 +228,9 @@ task = Task { [weak self, appStateClient] in
 Collects all dependencies and exposes them via `EnvironmentValues` for injection into Stores from Views/Scenes.
 
 ```swift
-public final class AppDependencies: Sendable {
-    public let appStateClient: AppStateClient
-    // ... other clients
+public struct AppDependencies: Sendable {
+    public var appStateClient = AppStateClient.liveValue
+    // ... other clients, each defaulting to .liveValue
     static let shared = AppDependencies()
 }
 
@@ -289,7 +289,7 @@ Views observe Store properties automatically via `@Observable`. There is no manu
 | Type   | `struct` (or `actor`)                 | `@MainActor @Observable final class` |
 | State  | None — stateless                      | Holds view state as `var` properties |
 | Role   | Pure business logic / data processing | Orchestrates UI state + events       |
-| Access | Instantiated inside Store's `init`    | Held by View as `@State var store`   |
+| Access | Instantiated inside Store's `init`    | Held by View as `@StateObject var store` |
 
 ---
 
@@ -348,9 +348,16 @@ Define a `Path` enum inside the parent Store that conforms to `Hashable`:
 public enum Path: Hashable {
     case detail(DetailStore)
 
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(ObjectIdentifier(store))
+    var id: Int {
+        switch self {
+        case let .detail(store): Int(bitPattern: ObjectIdentifier(store))
+        }
     }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+    }
+
     public static func ==(lhs: Path, rhs: Path) -> Bool {
         lhs.id == rhs.id
     }

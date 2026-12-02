@@ -15,21 +15,12 @@ You are an expert in setting up new **LUCA architecture** projects. Guide the us
 | iOS deployment target                             | 18.0+   |
 | macOS deployment target                           | 15.0+   |
 | Swift                                             | 6.2     |
-| [XcodeGen](https://github.com/yonaskolb/XcodeGen) | 2.44.1+ |
+
+The `luca` CLI bundles [XcodeGen](https://github.com/yonaskolb/XcodeGen) to generate the `.xcodeproj`, so no separate installation is required.
 
 ---
 
-## Step 1 — Install XcodeGen
-
-The `luca` CLI depends on XcodeGen to generate the `.xcodeproj` file.
-
-```sh
-brew install xcodegen
-```
-
----
-
-## Step 2 — Install the `luca` CLI
+## Step 1 — Install the `luca` CLI
 
 **Option A: Homebrew (recommended)**
 
@@ -48,7 +39,7 @@ swift run luca
 
 ---
 
-## Step 3 — Generate a New Project
+## Step 2 — Generate a New Project
 
 ```sh
 luca --name <name> --organization-id <organization-id> [--platform <platform>] [--path <path>]

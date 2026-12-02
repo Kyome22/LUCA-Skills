@@ -85,9 +85,11 @@ logic layer. Keep it a thin 1:1 wrapper:
 
 ```swift
 extension String {
-    static let fooKey = "foo"
+    static let foo = "FOO"
 }
 ```
+
+Values are SCREAMING_SNAKE_CASE, declarations alphabetical.
 
 ### Repository (`Sources/DataSource/Repositories/`)
 
@@ -95,20 +97,20 @@ extension String {
 import Foundation
 
 public struct FooRepository: Sendable {
-    private let client: UserDefaultsClient
+    private let userDefaultsClient: UserDefaultsClient
 
     public var foo: Foo {
         get {
-            guard let data = client.data(.fooKey) else { return .empty }
+            guard let data = userDefaultsClient.data(.foo) else { return .empty }
             return (try? JSONDecoder().decode(Foo.self, from: data)) ?? .empty
         }
         nonmutating set {
-            client.setData(try? JSONEncoder().encode(newValue), .fooKey)
+            userDefaultsClient.set(try? JSONEncoder().encode(newValue), .foo)
         }
     }
 
-    public init(_ client: UserDefaultsClient) {
-        self.client = client
+    public init(_ userDefaultsClient: UserDefaultsClient) {
+        self.userDefaultsClient = userDefaultsClient
     }
 }
 ```
@@ -208,18 +210,10 @@ case .viewDisappeared:
 import DataSource
 import SwiftUI
 
-public final class AppDependencies: Sendable {
-    public let appStateClient: AppStateClient
-    public let userDefaultsClient: UserDefaultsClient
-    // add more clients here
-
-    nonisolated init(
-        appStateClient: AppStateClient = .liveValue,
-        userDefaultsClient: UserDefaultsClient = .liveValue
-    ) {
-        self.appStateClient = appStateClient
-        self.userDefaultsClient = userDefaultsClient
-    }
+public struct AppDependencies: Sendable {
+    public var appStateClient = AppStateClient.liveValue
+    public var userDefaultsClient = UserDefaultsClient.liveValue
+    // add more clients here, alphabetical, each defaulting to .liveValue
 
     static let shared = AppDependencies()
 }
@@ -240,6 +234,8 @@ extension AppDependencies {
     }
 }
 ```
+
+Keep the stored properties and the `testDependencies(...)` parameters in sync; the factory relies on the memberwise initializer.
 
 ### Service (`Sources/Model/Services/`)
 
@@ -290,8 +286,8 @@ public extension Composable {
 ### Store (`Sources/Model/Stores/`)
 
 ```swift
-import Foundation
 import DataSource
+import Foundation
 import Observation
 
 @MainActor @Observable public final class FooStore: Composable {
@@ -377,7 +373,7 @@ import Model
 import SwiftUI
 
 struct FooView: View {
-    @State var store: FooStore
+    @StateObject var store: FooStore
 
     var body: some View {
         List(store.items) { item in
@@ -397,10 +393,13 @@ struct FooView: View {
 #Preview {
     FooView(store: .init(.testDependencies()))
 }
+
+extension FooStore: ObservableObject {}
 ```
 
 **Rules:**
 
+- Hold the root Store as `@StateObject var store` and add `extension FooStore: ObservableObject {}` at the bottom of the View file; `@StateObject` evaluates the Store initializer only once, even though the Scene creates it inline
 - Name the Store property `store` (also in `ForEach` closures)
 - Send events via `Task { await store.send(.action) }` inside sync closures (Button, etc.)
 - Use `.task { await store.send(.viewAppeared) }` for the primary lifecycle event
