@@ -102,7 +102,8 @@ import os
 let captured = OSAllocatedUnfairLock<Data?>(initialState: nil)
 let deps = AppDependencies.testDependencies(
     userDefaultsClient: testDependency(of: UserDefaultsClient.self) {
-        $0.setData = { data, _ in
+        $0.set = { value, _ in
+            let data = value as? Data          // cast OUTSIDE withLock — `value: Any?` is not Sendable
             captured.withLock { $0 = data }
         }
     }
@@ -267,7 +268,10 @@ func send_saveButtonTapped_dataIsPersisted() async {
     let sut = FooStore(
         .testDependencies(
             userDefaultsClient: testDependency(of: UserDefaultsClient.self) {
-                $0.setData = { data, _ in captured.withLock { $0 = data } }
+                $0.set = { value, _ in
+                    let data = value as? Data
+                    captured.withLock { $0 = data }
+                }
             }
         ),
         foo: Foo(name: "Alice", value: 42),
@@ -316,8 +320,6 @@ A Store that subscribes to a stream reacts **asynchronously**, so push a value t
 Add this helper once at `Tests/ModelTests/WaitUntil.swift`:
 
 ```swift
-import Foundation
-
 @discardableResult
 func waitUntil(_ condition: @MainActor () -> Bool) async -> Bool {
     for _ in 0 ..< 200 {
@@ -342,7 +344,7 @@ func observes_count_stream() async {
 ```
 
 - Producer tests are non-flaky (`latestValue` is synchronous). Consumer tests are inherently async — use `waitUntil`, never assert immediately after a `send`.
-- To drive the full round trip, send `.task` (establish subscription) then the producing Action, then `waitUntil` on the resulting state.
+- To drive the full round trip, send `.viewAppeared` (establish subscription) then the producing Action, then `waitUntil` on the resulting state.
 
 ### Parent action delegation test
 
