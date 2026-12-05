@@ -119,6 +119,12 @@ principle #4 above). The operational rules that follow from that:
 - **So the layer is mechanical, not designed:** translate each side-effecting call site into one closure
   rather than reasoning client-by-client. (Swift closures can't be generic, so a few APIs can't be wrapped
   perfectly — wrap the concrete surface you call and move on; the principle is unchanged.)
+- **Adapting the call is fine; interpreting the result is not.** Converting out-parameters into return
+  values, returning a status code alongside the value, and bridging CF/Objective-C types to Swift types are
+  part of calling the API. Parsing the result into entities, substituting defaults on failure, and filtering
+  are logic — they belong in an entity initializer or in the Repository/Service that calls the client.
+  Quick check: if a test mock has to return your own entity types rather than what the raw API returns, the
+  client has absorbed logic.
 
 **When to wrap an API:** any side effect outside your control — `Date()`/`UUID()`, file I/O, `UserDefaults`,
 `NSWorkspace`/`NSApp`, global event monitors, any third-party SDK. Pure value transformations
