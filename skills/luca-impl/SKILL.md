@@ -92,6 +92,12 @@ logic layer. Keep it a thin 1:1 wrapper:
 - **Litmus test:** a mock of the client in tests should return the same kind of value the real API returns.
   If a mock has to construct your own entities, or `testValue` has to imitate a decision such as "return
   empty on failure", the client is too thick — split it.
+- **An API whose result a test can check directly needs no client.** A pure, deterministic call — such as
+  decoding an image from data the test target ships — is called directly from the Service or Store.
+  A client is for side effects a test cannot control, not for every system API.
+- When the wrapped API is main-actor only and every caller already runs on the main actor (a Store calling
+  from `reduce`), type the closure `@MainActor @Sendable` so the isolation is checked statically. Hop to the
+  main actor inside `liveValue` only when a caller may run off the main actor.
 
 ```swift
 // ✅ Thin: the API's own shape
