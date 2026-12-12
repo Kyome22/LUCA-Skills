@@ -187,7 +187,7 @@ import DataSource
 **When to use:**
 
 - Basic state mutation / side-effect tests → instantiate the Store directly (no TestStore needed)
-- Tests that must verify **which actions the Store delegates to its parent** → use TestStore
+- Tests that must verify **which further actions the Store sends from inside `reduce`** → use TestStore
 
 **Initialization — always use the factory pattern:**
 
@@ -202,14 +202,15 @@ The `action` closure passed to the factory is TestStore's interceptor. Any actio
 **Verifying delegated actions with `receive`:**
 
 ```swift
-await sut.send(.closeButtonTapped)
+await sut.send(.saveButtonTapped)   // reduce calls `await send(.textSaved(text))`
 sut.receive {
-    if case .closeButtonTapped = $0 { true } else { false }
+    if case .textSaved("Hello") = $0 { true } else { false }
 }
 ```
 
 - `send` dispatches the action and then removes the directly passed-through action (since `Composable.send` always calls `action` with the same value)
-- `receive` verifies that a specific action appeared in `actionHistory` from an async internal dispatch; call it once per expected delegation before the next `send`
+- `receive` verifies an action the Store sent **itself** while handling the one you passed to `send`; call it once per such action before the next `send`
+- Never `receive` the same action you passed to `send` — it has already been removed, so the test fails with "Expected action was not received." `Composable.send` always forwards it, so there is nothing to test
 - `Action` is not required to be `Equatable` — always use pattern matching (`if case`) inside the closure
 - If `actionHistory` is non-empty when `send` is called again, the test fails automatically
 
@@ -348,20 +349,34 @@ func observes_count_stream() async {
 
 ### Parent action delegation test
 
-When testing that a Store correctly delegates to its parent via `action`, use `TestStore`:
+When `reduce` sends a further action for the parent to handle, verify it with `TestStore`. Given a Store like this:
 
 ```swift
-@Test
-func send_closeButtonTapped_parentReceivesAction() async {
-    let sut = TestStore { action in
-        ChildStore(action: action)
-    }
-    await sut.send(.closeButtonTapped)
-    sut.receive {
-        if case .closeButtonTapped = $0 { true } else { false }
+public func reduce(_ action: Action) async {
+    switch action {
+    case .saveButtonTapped:
+        await send(.textSaved(text))
+
+    case .closeButtonTapped, .textSaved:
+        break
     }
 }
 ```
+
+```swift
+@Test
+func send_saveButtonTapped_textSavedIsDelegated() async {
+    let sut = TestStore { action in
+        ChildStore(text: "Hello", action: action)
+    }
+    await sut.send(.saveButtonTapped)
+    sut.receive {
+        if case .textSaved("Hello") = $0 { true } else { false }
+    }
+}
+```
+
+An action that `reduce` only passes through, such as `.closeButtonTapped`, needs no test on the child. Test the parent's reaction to it instead.
 
 ---
 
