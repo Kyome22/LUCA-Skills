@@ -287,6 +287,42 @@ public struct FooService {
 - Use `struct` by default; use `actor` only when concurrent mutation is needed
 - **Stateless** — never store mutable state; use `AppStateClient` for app-wide state
 - Accept `AppDependencies` in `init`, build internal repositories/clients from it
+- **A Service never depends on another Service**, `LogService` included. Only Stores and the `AppDelegate` hold Services.
+
+When a Service seems to need another one, look at what it needs and move that part:
+
+| What it needs from the other Service | Where it goes |
+| --- | --- |
+| A conversion, validation, or calculation decided by its input alone | An entity initializer or method |
+| Reading or writing data through clients | A Repository |
+| Another Service's work before or after its own | The Store or `AppDelegate` that calls both, in order |
+| A reaction to another Service's result | An `AppState` stream; the subscribing Store or `AppDelegate` calls the second Service |
+
+If no row fits, the two Services are probably one responsibility: merge them.
+
+**Reporting failures without `LogService`:**
+
+- **The caller can wait for the result** → make the method `throws`. The Store or `AppDelegate` catches the error, then logs it or shows an alert. Prefer this: no error is dropped, and the log records where it was caught.
+- **Nobody is waiting** (polling or monitoring that runs inside the Service) → send the error to an `AsyncStreamBundle` on `AppState`. The `AppDelegate` subscribes and passes it to `LogService`; a Store can subscribe to the same stream to show an alert. The stream buffers only the newest value, so errors sent in quick succession can be dropped.
+
+```swift
+// AppState
+public var errors = AsyncStreamBundle<FooError>()
+
+// Service
+appStateClient.send(\.errors, .pollingFailed(error))
+
+// AppDelegate, inside withTaskGroup
+group.addTask {
+    let stream = appStateClient.withLock(\.errors.stream)
+    for await value in stream {
+        let event = switch value {
+        case let .pollingFailed(error): ErrorEvent.pollingFailed(error)
+        }
+        logService.error(event)
+    }
+}
+```
 
 ### Composable (`Sources/Model/Composable.swift`)
 
