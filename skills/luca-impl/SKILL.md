@@ -287,7 +287,7 @@ public struct FooService {
 - Use `struct` by default; use `actor` only when concurrent mutation is needed
 - **Stateless** — never store mutable state; use `AppStateClient` for app-wide state
 - Accept `AppDependencies` in `init`, build internal repositories/clients from it
-- **A Service never depends on another Service**, `LogService` included. Only Stores and the `AppDelegate` hold Services.
+- **A Service never depends on another Service**, `LogService` included. Only Stores, the `AppDelegate`, and `FileDocument` types (which SwiftUI calls directly when exporting) hold Services.
 
 When a Service seems to need another one, look at what it needs and move that part:
 
