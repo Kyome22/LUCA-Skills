@@ -42,7 +42,12 @@ public struct Foo: Codable, Sendable, Equatable {
 
 **Rules:**
 
-- Use `struct` or `enum`; no business logic inside entities
+- Use `struct` or `enum`
+- Ideally an entity only describes data and holds no business logic. As an exception, it may have an
+  initializer or method that computes a value decided by its input alone. Such a method returns a new value;
+  an entity never has a `mutating func` that changes itself. This applies to methods that decide or compute
+  something; a container that holds values, such as `AsyncStreamBundle` or a ring buffer, may have a
+  `mutating func` that stores a value
 - Conform to `Codable`, `Sendable`, `Equatable` as appropriate
 - Provide a static `.empty` for value-type defaults
 
@@ -293,7 +298,7 @@ When a Service seems to need another one, look at what it needs and move that pa
 
 | What it needs from the other Service | Where it goes |
 | --- | --- |
-| A conversion, validation, or calculation decided by its input alone | An entity initializer or method |
+| A conversion, validation, or calculation decided by its input alone | An entity initializer or method that returns a new value |
 | Reading or writing data through clients | A Repository |
 | Another Service's work before or after its own | The Store or `AppDelegate` that calls both, in order |
 | A reaction to another Service's result | An `AppState` stream; the subscribing Store or `AppDelegate` calls the second Service |
